@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -21,6 +23,46 @@ import jakarta.servlet.http.HttpServletResponse;
 public class Products extends HttpServlet {
 	private static final long serialVersionUID = 1L;
 
+	Connection connection = null;
+	PreparedStatement psProducts = null;
+
+	@Override
+	public void init(ServletConfig config) throws ServletException {
+		super.init(config);
+
+		try {
+			ServletContext context = config.getServletContext();
+
+			String driver = context.getInitParameter("driver");
+			String url = context.getInitParameter("url");
+			String username = context.getInitParameter("username");
+			String password = context.getInitParameter("password");
+
+			Class.forName(driver);
+
+			connection = DriverManager.getConnection(url, username, password);
+
+			psProducts = connection.prepareStatement("select * from products where categoryId=?");
+
+		} catch (ClassNotFoundException | SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
+	@Override
+	public void destroy() {
+		try {
+			if (psProducts != null) psProducts.close();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		try {
+			if (connection != null) connection.close();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+	}
+
 	@Override
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
@@ -28,17 +70,10 @@ public class Products extends HttpServlet {
 		response.setContentType("text/html");
 		PrintWriter out = response.getWriter();
 
-		Connection connection = null;
-		PreparedStatement psProducts = null;
 		ResultSet result = null;
 
 		try {
-			Class.forName("com.mysql.cj.jdbc.Driver");
-
-			connection = DriverManager.getConnection(
-					"jdbc:mysql://localhost:3306/cdacdb", "root", "12345");
-
-			psProducts = connection.prepareStatement("select * from products where categoryId=?");
+			psProducts.clearParameters();
 
 			String tmp = request.getParameter("categoryId");
 			int categoryId = Integer.parseInt(tmp);
@@ -55,6 +90,7 @@ public class Products extends HttpServlet {
 			out.println("<td>Desc</td>");
 			out.println("<td>Price</td>");
 			out.println("<td>Image</td>");
+			out.println("<td>Add to Cart</td>");
 			out.println("</tr>");
 
 			while (result.next()) {
@@ -64,32 +100,22 @@ public class Products extends HttpServlet {
 				out.println("<td>" + result.getString(5) + "</td>");
 				out.println("<td><img src='Images/" + result.getString(6)
 						+ "' height='60px' width='60px' /></td>");
+				out.println("<td><a href='AddCart?categoryId=" + result.getInt(1)
+				+ "&productId=" + result.getInt(2) + "'>"
+				+ "<img src='Images/AddCart.jpg' height='40px' width='100px' /></a></td>");
 				out.println("</tr>");
 			}
 
 			out.println("</table>");
-			out.println("<br/><a href='Category'>Back to Categories</a>");
+			out.println("<br/><a href='Category'>Back to Categories</a> | <a href='ListCart'>Checkout</a> | <a href='Logout'>Logout</a>");
 			out.println("</body>");
 			out.println("</html>");
 
-		} catch (NumberFormatException e) {
-			out.println("Invalid category id");
-		} catch (Exception e) {
+		} catch (NumberFormatException | SQLException e) {
 			e.printStackTrace();
-			out.println("Error: " + e.getMessage());
 		} finally {
 			try {
 				if (result != null) result.close();
-			} catch (SQLException e) {
-				e.printStackTrace();
-			}
-			try {
-				if (psProducts != null) psProducts.close();
-			} catch (SQLException e) {
-				e.printStackTrace();
-			}
-			try {
-				if (connection != null) connection.close();
 			} catch (SQLException e) {
 				e.printStackTrace();
 			}

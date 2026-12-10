@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Payment</title>
+</head>
+<body>
+
+	<h2>Enter Card Details</h2>
+
+	<form action="Payment" method="post">
+
+		Card Number <input type="text" name="cardNumber" maxlength="16" required/><br/><br/>
+		Expiry (MM/YY) <input type="text" name="expiry" placeholder="MM/YY" maxlength="5" required/><br/><br/>
+		CVV <input type="password" name="cvv" maxlength="3" required/><br/><br/>
+		<input type="submit" value="Pay Now"/>
+
+	</form>
+
+	<br/><a href="ListCart">Back to Cart</a>
+
+</body>
+</html>

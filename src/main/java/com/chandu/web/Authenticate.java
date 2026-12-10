@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -20,32 +22,69 @@ import jakarta.servlet.http.HttpServletResponse;
 @WebServlet("/Authenticate")
 public class Authenticate extends HttpServlet {
 	private static final long serialVersionUID = 1L;
+	
+	Connection connection = null;
+	PreparedStatement psAuthenticate = null;
+	
+	@Override
+	public void init(ServletConfig config) throws ServletException {
+		super.init(config);
+
+		try {
+			ServletContext context = config.getServletContext();
+
+			String driver = context.getInitParameter("driver");
+			String url = context.getInitParameter("url");
+			String username = context.getInitParameter("username");
+			String password = context.getInitParameter("password");
+
+			Class.forName(driver);
+
+			connection = DriverManager.getConnection(url, username, password);
+
+			psAuthenticate = connection.prepareStatement(
+					"select * from users where userName=? and password=?");
+
+		} catch (ClassNotFoundException | SQLException e) {
+			e.printStackTrace();
+		}
+	}
+	
+	@Override
+	public void destroy() {
+		
+		try {
+			if (psAuthenticate != null) psAuthenticate.close();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		try {
+			if (connection != null) connection.close();
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		
+	}
 
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
 
-		String userName = request.getParameter("userName");
-		String password = request.getParameter("password");
-		PrintWriter out = response.getWriter();
-
-		if (userName == null || password == null) {
-			out.println("authentication failed");
-			return;
-		}
-
-		Connection connection = null;
-		PreparedStatement psAuthenticate = null;
 		ResultSet result = null;
 
 		try {
-			Class.forName("com.mysql.cj.jdbc.Driver");
-
-			connection = DriverManager.getConnection(
-					"jdbc:mysql://localhost:3306/cdacdb", "root", "12345");
-
-			psAuthenticate = connection.prepareStatement(
-					"select * from users where userName=? and password=?");
+			
+			psAuthenticate.clearParameters();
+			
+			String userName = request.getParameter("userName");
+			String password = request.getParameter("password");
+			PrintWriter out = response.getWriter();
+			
+			if (userName == null || password == null) {
+				out.println("authentication failed");
+				return;
+			}
+			
 
 			psAuthenticate.setString(1, userName);
 			psAuthenticate.setString(2, password);
@@ -57,28 +96,17 @@ public class Authenticate extends HttpServlet {
 			else
 			    out.println("authentication failed");
 
-		} catch (ClassNotFoundException e) {
-			e.printStackTrace();
-			out.println("Driver not found. Check mysql-connector-j JAR in WEB-INF/lib");
 		} catch (SQLException e) {
 			e.printStackTrace();
-			out.println("Database error: " + e.getMessage());
+		} catch (IOException e) {
+			e.printStackTrace();
 		} finally {
 			try {
 				if (result != null) result.close();
 			} catch (SQLException e) {
 				e.printStackTrace();
 			}
-			try {
-				if (psAuthenticate != null) psAuthenticate.close();
-			} catch (SQLException e) {
-				e.printStackTrace();
-			}
-			try {
-				if (connection != null) connection.close();
-			} catch (SQLException e) {
-				e.printStackTrace();
-			}
+			
 		}
 	}
 
